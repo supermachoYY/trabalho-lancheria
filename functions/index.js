@@ -1,43 +1,48 @@
-const { defineString } = require('firebase-functions/params');
+const {defineSecret} = require('firebase-functions/params');
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
-const { MercadoPagoConfig, Preference, Payment } = require('mercadopago');
 
-// Inicializa o Firebase Admin
 admin.initializeApp();
 const db = admin.firestore();
 
-// Define a variável de ambiente via params (nova forma recomendada)
-const mercadopagoToken = defineString('MERCADOPAGO_TOKEN');
+const mercadopagoToken = defineSecret('MERCADOPAGO_TOKEN');
 
-// ============================================================
-// ENDPOINT 1 – Cria preferência de pagamento (PIX)
-// ============================================================
 exports.createPreference = functions.https.onRequest(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  // Lê o token da variável de ambiente (params)
-  const accessToken = mercadopagoToken.value();
-  if (!accessToken) {
-    console.error('❌ Token do Mercado Pago não configurado');
-    return res.status(500).json({ error: 'Token não configurado' });
-  }
-
-  const { total, itens, pedidoId } = req.body;
-  if (!total || !itens || !itens.length || !pedidoId) {
-    return res.status(400).json({ error: 'Dados incompletos' });
-  }
-
-  const client = new MercadoPagoConfig({ accessToken });
-  const preference = new Preference(client);
-
   try {
+    // ===== CORS =====
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
+    if (req.method === 'OPTIONS') {
+      return res.status(200).end();
+    }
+    if (req.method !== 'POST') {
+      return res.status(405).json({error: 'Method not allowed'});
+    }
+
+    // ===== Importação dinâmica do SDK =====
+    const {MercadoPagoConfig, Preference} = require('mercadopago');
+
+    // ===== Token =====
+    const accessToken = mercadopagoToken.value();
+    console.log('🔑 Token obtido?', !!accessToken);
+    if (!accessToken) {
+      console.error('❌ Token do Mercado Pago não configurado');
+      return res.status(500).json({error: 'Token não configurado'});
+    }
+
+    // ===== Validação do body =====
+    const {total, itens, pedidoId} = req.body;
+    console.log('📦 Body recebido:', {total, itens, pedidoId});
+    if (!total || !itens || !itens.length || !pedidoId) {
+      return res.status(400).json({error: 'Dados incompletos'});
+    }
+
+    // ===== Cliente Mercado Pago =====
+    const client = new MercadoPagoConfig({accessToken});
+    const preference = new Preference(client);
+
     const body = {
       items: itens.map(item => ({
         title: item.nome,
@@ -60,23 +65,21 @@ exports.createPreference = functions.https.onRequest(async (req, res) => {
       },
       auto_return: 'approved',
       external_reference: pedidoId,
-      notification_url: `https://${req.headers.host}/webhook`,
+      notification_url: 'https://us-central1-appcaradasrapaduras.cloudfunctions.net/webhook',
     };
 
-    const response = await preference.create({ body });
+    console.log('📤 Enviando preferência para MP...');
+    const response = await preference.create({body});
     console.log('✅ Preferência criada:', response.id);
+    console.log('🔍 Resposta completa do MP:', JSON.stringify(response, null, 2));
 
-    // Substitui o operador ?. por checagem tradicional (evita erro de parsing)
-    const qrCodeBase64 = response.point_of_interaction && response.point_of_interaction.transaction_data
-      ? response.point_of_interaction.transaction_data.qr_code_base64
-      : null;
-    const qrCodeText = response.point_of_interaction && response.point_of_interaction.transaction_data
-      ? response.point_of_interaction.transaction_data.qr_code
-      : null;
+    const transactionData = response.point_of_interaction?.transaction_data || {};
+    const qrCodeBase64 = transactionData.qr_code_base64 || null;
+    const qrCodeText = transactionData.qr_code || null;
 
     if (!qrCodeBase64) {
-      console.error('❌ QR Code não gerado. Verifique token de produção.');
-      return res.status(500).json({ error: 'QR Code não gerado' });
+      console.error('❌ QR Code não gerado. Resposta do MP:', JSON.stringify(response, null, 2));
+      return res.status(500).json({error: 'QR Code não gerado'});
     }
 
     res.status(200).json({
@@ -85,37 +88,37 @@ exports.createPreference = functions.https.onRequest(async (req, res) => {
       qrCodeText,
       externalReference: pedidoId,
     });
+
   } catch (error) {
-    console.error('❌ Erro ao criar preferência:', error);
-    res.status(500).json({ error: 'Erro interno ao criar pagamento' });
+    console.error('❌ Erro na função createPreference:', error);
+    res.status(500).json({error: error.message || 'Erro interno ao criar pagamento'});
   }
 });
 
-// ============================================================
-// ENDPOINT 2 – Webhook para notificações do Mercado Pago
-// ============================================================
 exports.webhook = functions.https.onRequest(async (req, res) => {
-  if (req.method !== 'POST') {
-    return res.status(405).send('Method not allowed');
-  }
+  try {
+    if (req.method !== 'POST') {
+      return res.status(405).send('Method not allowed');
+    }
 
-  const accessToken = mercadopagoToken.value();
-  if (!accessToken) {
-    console.error('❌ Token do Mercado Pago não configurado');
-    return res.status(500).send('Token não configurado');
-  }
+    const {MercadoPagoConfig, Payment} = require('mercadopago');
 
-  const client = new MercadoPagoConfig({ accessToken });
-  const paymentResource = new Payment(client);
+    const accessToken = mercadopagoToken.value();
+    if (!accessToken) {
+      console.error('❌ Token do Mercado Pago não configurado');
+      return res.status(500).send('Token não configurado');
+    }
 
-  const notification = req.body;
-  console.log('📬 Webhook recebido:', JSON.stringify(notification, null, 2));
+    const client = new MercadoPagoConfig({accessToken});
+    const paymentResource = new Payment(client);
 
-  if (notification.type === 'payment') {
-    const paymentId = notification.data.id;
-    try {
-      const { body } = await paymentResource.get({ id: paymentId });
-      const { status, external_reference } = body;
+    const notification = req.body;
+    console.log('📬 Webhook recebido:', JSON.stringify(notification, null, 2));
+
+    if (notification.type === 'payment') {
+      const paymentId = notification.data.id;
+      const {body} = await paymentResource.get({id: paymentId});
+      const {status, external_reference} = body;
 
       if (status === 'approved') {
         const pedidoRef = db.collection('pedidos').doc(external_reference);
@@ -146,9 +149,10 @@ exports.webhook = functions.https.onRequest(async (req, res) => {
       } else {
         console.log(`ℹ️ Pagamento ${paymentId} status: ${status}`);
       }
-    } catch (error) {
-      console.error('❌ Erro no webhook:', error);
     }
+    res.status(200).send('OK');
+  } catch (error) {
+    console.error('❌ Erro no webhook:', error);
+    res.status(500).send('Erro interno no webhook');
   }
-  res.status(200).send('OK');
 });

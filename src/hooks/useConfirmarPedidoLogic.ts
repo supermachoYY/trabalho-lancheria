@@ -234,7 +234,7 @@ export function useConfirmarPedidoLogic(route: any, navigation: any) {
         throw new Error('Email do usuário não encontrado para pagamento PIX');
       }
 
-      const apiUrl = 'https://loja-cara-das-rapaduras.vercel.app/api/create-preference';
+      const apiUrl = 'https://us-central1-appcaradasrapaduras.cloudfunctions.net/createPreference';
       const response = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

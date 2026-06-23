@@ -1,0 +1,2 @@
+Function URL (createPreference(us-central1)): https://createpreference-bgoto5aoaa-uc.a.run.app
+Function URL (webhook(us-central1)): https://webhook-bgoto5aoaa-uc.a.run.app
