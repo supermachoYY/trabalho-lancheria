@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Alert } from 'react-native';
 import { collection, onSnapshot, query, orderBy, where, getDoc, doc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { db, auth } from '../database/database';
+import { categories as categorias } from '../styles/theme';
 
 export function useHomeLogic(navigation: any) {
   const [lanches, setLanches] = useState<any[]>([]);
@@ -14,21 +14,14 @@ export function useHomeLogic(navigation: any) {
   const [categoriaSelecionada, setCategoriaSelecionada] = useState('todos');
   const [refreshing, setRefreshing] = useState(false);
 
-  const categorias = [
-    { id: 'todos', nome: 'Todos', icon: '🍽️', cor: '#FF6B6B' },
-    { id: 'lanche', nome: 'Salgados', icon: '🍔', cor: '#FF6B6B' },
-    { id: 'bebida', nome: 'Bebidas', icon: '🥤', cor: '#4ECDC4' },
-    { id: 'doce', nome: 'Doces', icon: '🍰', cor: '#FFE66D' },
-    { id: 'promocao', nome: 'Promoções', icon: '🎉', cor: '#FF6B6B' },
-  ];
-
   // Buscar favoritos em tempo real
   useEffect(() => {
     if (!auth.currentUser) return;
 
     const favoritosQuery = query(
       collection(db, 'favoritos'),
-      where('usuarioId', '==', auth.currentUser.uid)
+      where('usuarioId', '==', auth.currentUser.uid),
+      orderBy('usuarioId', 'asc')
     );
 
     const unsubscribeFavoritos = onSnapshot(favoritosQuery, async (snapshot) => {
@@ -43,6 +36,8 @@ export function useHomeLogic(navigation: any) {
       });
       const lanchesData = (await Promise.all(lanchesPromises)).filter(l => l !== null);
       setLanchesFavoritos(lanchesData);
+    }, (error) => {
+      console.log("Erro ao carregar favoritos:", error);
     });
 
     return () => unsubscribeFavoritos();
@@ -60,6 +55,10 @@ export function useHomeLogic(navigation: any) {
         setLanches(lista);
         filtrarLanches(lista, categoriaSelecionada, searchText);
         setLoading(false);
+      },
+      (error) => {
+        console.error("Erro ao carregar lanches:", error);
+        setLoading(false);
       }
     );
 
@@ -71,6 +70,9 @@ export function useHomeLogic(navigation: any) {
           if (doc.data().promocao === true) lista.push({ id: doc.id, ...doc.data() });
         });
         setPromocoes(lista);
+      },
+      (error) => {
+        console.error("Erro ao carregar promoções:", error);
       }
     );
 
