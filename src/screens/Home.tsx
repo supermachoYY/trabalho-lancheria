@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { auth } from "../database/database";
 import { useHomeLogic } from "../hooks/useHomeLogic";
+import { colors, spacing, borderRadius, shadows } from "../styles/theme";
 
 export default function Home({ navigation }: any) {
   const {
@@ -24,6 +25,7 @@ export default function Home({ navigation }: any) {
     searchText,
     setSearchText,
     categoriaSelecionada,
+    firebaseError,
     categorias,
     filtrarPorCategoria,
     onRefresh,
@@ -34,8 +36,18 @@ export default function Home({ navigation }: any) {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#FF6B6B" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Carregando delícias...</Text>
+      </View>
+    );
+  }
+
+  if (firebaseError) {
+    return (
+      <View style={styles.loadingContainer}>
+        <Text style={{ fontSize: 60, marginBottom: 20 }}>⚠️</Text>
+        <Text style={styles.errorText}>Erro de conexão</Text>
+        <Text style={styles.errorSubtext}>{firebaseError}</Text>
       </View>
     );
   }
@@ -48,7 +60,7 @@ export default function Home({ navigation }: any) {
     >
       <View style={styles.container}>
         <View style={styles.header}>
-          <View>
+          <View style={styles.headerContent}>
             <Text style={styles.welcomeText}>
               Olá, {auth.currentUser?.displayName?.split('@')[0] || auth.currentUser?.email?.split('@')[0] || "Aluno"}!
             </Text>
@@ -64,7 +76,7 @@ export default function Home({ navigation }: any) {
           <TextInput
             style={styles.searchInput}
             placeholder="Buscar lanches..."
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textLight}
             value={searchText}
             onChangeText={setSearchText}
           />
@@ -73,18 +85,16 @@ export default function Home({ navigation }: any) {
         <ScrollView
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#FF6B6B"]} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
           }
         >
-          {/* Categorias */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoriasContainer}>
             {categorias.map((cat) => (
               <TouchableOpacity key={cat.id} style={styles.categoriaItem} onPress={() => filtrarPorCategoria(cat.id)}>
                 <View style={[
                   styles.categoriaIcon,
                   { backgroundColor: cat.cor + "20" },
-                  categoriaSelecionada === cat.id && styles.categoriaIconActive,
-                  categoriaSelecionada === cat.id && { borderColor: cat.cor, borderWidth: 2 }
+                  categoriaSelecionada === cat.id && { backgroundColor: cat.cor + "30", borderColor: cat.cor, borderWidth: 2 },
                 ]}>
                   <Text style={styles.categoriaIconText}>{cat.icon}</Text>
                 </View>
@@ -95,7 +105,6 @@ export default function Home({ navigation }: any) {
             ))}
           </ScrollView>
 
-          {/* Favoritos */}
           {lanchesFavoritos.length > 0 && (
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
@@ -118,8 +127,7 @@ export default function Home({ navigation }: any) {
             </View>
           )}
 
-          {/* Promoções */}
-          {(categoriaSelecionada === "todos" || categoriaSelecionada === "promocao") && promocoes.length > 0 && (
+          {categoriaSelecionada === "todos" && promocoes.length > 0 && (
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>🎯 Promoções Especiais</Text>
@@ -147,7 +155,6 @@ export default function Home({ navigation }: any) {
             </View>
           )}
 
-          {/* Listagem principal */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>
@@ -180,7 +187,7 @@ export default function Home({ navigation }: any) {
 
                     <View style={styles.categoriaBadge}>
                       <Text style={styles.categoriaBadgeText}>
-                        {item.categorias ? item.categorias.map(c => getCategoriaIcon(c)).join(' | ') : (item.categoria === "lanche" ? "🍔 Salgado" : item.categoria === "bebida" ? "🥤 Bebida" : "🍰 Doce")}
+                        {item.categorias ? item.categorias.map((c: string) => getCategoriaIcon(c)).join(' | ') : (item.categoria === "lanche" ? "🍔 Salgado" : item.categoria === "bebida" ? "🥤 Bebida" : "🍰 Doce")}
                       </Text>
                     </View>
 
@@ -216,7 +223,6 @@ export default function Home({ navigation }: any) {
           </View>
         </ScrollView>
 
-        {/* Bottom Navigation */}
         <View style={styles.bottomNav}>
           <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate("Home")}>
             <Text style={[styles.navIcon, styles.navActive]}>🏠</Text>
@@ -241,57 +247,106 @@ export default function Home({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f8f8f8" },
-  loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
-  loadingText: { marginTop: 10, color: "#FF6B6B", fontSize: 16 },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, paddingTop: 50, backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: "#eee" },
-  welcomeText: { fontSize: 24, fontWeight: "bold", color: "#333" },
-  subtitle: { fontSize: 14, color: "#999", marginTop: 5 },
-  profileButton: { width: 45, height: 45, borderRadius: 22.5, backgroundColor: "#FF6B6B20", justifyContent: "center", alignItems: "center" },
+  container: { flex: 1, backgroundColor: colors.background },
+  loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.background },
+  loadingText: { marginTop: spacing.md, color: colors.primary, fontSize: 16 },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: spacing.xl,
+    paddingTop: 50,
+    backgroundColor: colors.card,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  headerContent: { flex: 1 },
+  welcomeText: { fontSize: 24, fontWeight: "bold", color: colors.text },
+  subtitle: { fontSize: 14, color: colors.textLight, marginTop: spacing.xs },
+  profileButton: { width: 45, height: 45, borderRadius: 22.5, backgroundColor: colors.button + "20", justifyContent: "center", alignItems: "center" },
   profileIcon: { fontSize: 24 },
-  searchContainer: { flexDirection: "row", alignItems: "center", backgroundColor: "#fff", margin: 15, paddingHorizontal: 15, borderRadius: 25, elevation: 2 },
-  searchIcon: { fontSize: 18, color: "#999", marginRight: 10 },
-  searchInput: { flex: 1, paddingVertical: 12, fontSize: 16 },
-  categoriasContainer: { paddingHorizontal: 15, marginBottom: 20 },
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.card,
+    margin: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    borderRadius: borderRadius.round,
+    ...shadows.small,
+  },
+  searchIcon: { fontSize: 18, color: colors.textLight, marginRight: spacing.sm },
+  searchInput: { flex: 1, paddingVertical: spacing.md, fontSize: 16, color: colors.text },
+  categoriasContainer: { paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
   categoriaItem: { alignItems: "center", marginRight: 20 },
-  categoriaIcon: { width: 60, height: 60, borderRadius: 30, justifyContent: "center", alignItems: "center", marginBottom: 8 },
-  categoriaIconActive: { transform: [{ scale: 1.05 }] },
+  categoriaIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: spacing.sm,
+  },
   categoriaIconText: { fontSize: 30 },
-  categoriaNome: { fontSize: 12, color: "#666" },
+  categoriaNome: { fontSize: 12, color: colors.textSecondary },
   section: { marginBottom: 25 },
-  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 15, marginBottom: 15 },
-  sectionTitle: { fontSize: 18, fontWeight: "bold", color: "#333" },
-  resultCount: { fontSize: 12, color: "#999" },
-  seeMore: { color: "#FF6B6B", fontSize: 14 },
-  promoCard: { backgroundColor: "#fff", width: 180, marginLeft: 15, borderRadius: 12, padding: 10, elevation: 2 },
-  promoImage: { width: "100%", height: 120, borderRadius: 8, marginBottom: 8 },
-  promoNome: { fontSize: 14, fontWeight: "500", marginBottom: 5 },
-  priceContainer: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 5 },
-  oldPrice: { fontSize: 12, color: "#999", textDecorationLine: "line-through" },
-  promoPrice: { fontSize: 16, fontWeight: "bold", color: "#FF6B6B" },
-  deliveryTime: { fontSize: 11, color: "#4ECDC4" },
-  lancheCard: { flexDirection: "row", backgroundColor: "#fff", marginHorizontal: 15, marginBottom: 15, borderRadius: 12, padding: 12, elevation: 2, position: "relative" },
-  lancheImage: { width: 100, height: 100, borderRadius: 8 },
-  lancheInfo: { flex: 1, marginLeft: 12 },
-  lancheNome: { fontSize: 16, fontWeight: "bold", color: "#333", marginBottom: 4 },
-  lancheDescricao: { fontSize: 12, color: "#666", marginBottom: 6 },
-  categoriaBadge: { backgroundColor: "#f0f0f0", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, alignSelf: "flex-start", marginBottom: 6 },
-  categoriaBadgeText: { fontSize: 10, color: "#666" },
-  ratingContainer: { flexDirection: "row", alignItems: "center", marginBottom: 6 },
-  rating: { fontSize: 12, fontWeight: "bold", color: "#FFB800", marginRight: 4 },
-  ratingCount: { fontSize: 11, color: "#999" },
-  priceRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
-  lanchePreco: { fontSize: 16, fontWeight: "bold", color: "#FF6B6B" },
-  promoBadge: { position: "absolute", top: 10, right: 10, backgroundColor: "#FF6B6B", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
-  promoBadgeText: { color: "#fff", fontSize: 10, fontWeight: "bold" },
+  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.lg, marginBottom: spacing.md },
+  sectionTitle: { fontSize: 18, fontWeight: "bold", color: colors.text },
+  resultCount: { fontSize: 12, color: colors.textLight },
+  seeMore: { color: colors.primary, fontSize: 14, fontWeight: "600" },
+  promoCard: {
+    backgroundColor: colors.card,
+    width: 180,
+    marginLeft: spacing.lg,
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    ...shadows.small,
+  },
+  promoImage: { width: "100%", height: 120, borderRadius: borderRadius.sm, marginBottom: spacing.sm },
+  promoNome: { fontSize: 14, fontWeight: "600", color: colors.text, marginBottom: spacing.xs },
+  priceContainer: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.xs },
+  oldPrice: { fontSize: 12, color: colors.textLight, textDecorationLine: "line-through" },
+  promoPrice: { fontSize: 16, fontWeight: "bold", color: colors.primary },
+  deliveryTime: { fontSize: 11, color: colors.secondary, fontWeight: "500" },
+  lancheCard: {
+    flexDirection: "row",
+    backgroundColor: colors.card,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    position: "relative",
+    ...shadows.medium,
+  },
+  lancheImage: { width: 100, height: 100, borderRadius: borderRadius.sm },
+  lancheInfo: { flex: 1, marginLeft: spacing.md },
+  lancheNome: { fontSize: 16, fontWeight: "bold", color: colors.text, marginBottom: spacing.xs },
+  lancheDescricao: { fontSize: 12, color: colors.textSecondary, marginBottom: spacing.sm },
+  categoriaBadge: { backgroundColor: colors.background, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: 10, alignSelf: "flex-start", marginBottom: spacing.sm },
+  categoriaBadgeText: { fontSize: 10, color: colors.textSecondary },
+  ratingContainer: { flexDirection: "row", alignItems: "center", marginBottom: spacing.sm },
+  rating: { fontSize: 12, fontWeight: "bold", color: colors.warning, marginRight: spacing.xs },
+  ratingCount: { fontSize: 11, color: colors.textLight },
+  priceRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.xs },
+  lanchePreco: { fontSize: 16, fontWeight: "bold", color: colors.primary },
+  promoBadge: { position: "absolute", top: 10, right: 10, backgroundColor: colors.primary, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: borderRadius.lg },
+  promoBadgeText: { color: colors.white, fontSize: 10, fontWeight: "bold" },
+  errorText: { fontSize: 18, fontWeight: "bold", color: colors.text, marginBottom: 10, textAlign: "center", paddingHorizontal: 20 },
+  errorSubtext: { fontSize: 14, color: colors.textLight, textAlign: "center", paddingHorizontal: 20 },
   emptyContainer: { alignItems: "center", paddingVertical: 40 },
-  emptyIcon: { fontSize: 60, marginBottom: 10 },
-  emptyText: { fontSize: 16, fontWeight: "bold", color: "#333", marginBottom: 5 },
-  emptySubtext: { fontSize: 12, color: "#999" },
-  bottomNav: { flexDirection: "row", backgroundColor: "#fff", paddingVertical: 12, borderTopWidth: 1, borderTopColor: "#eee" },
+  emptyIcon: { fontSize: 60, marginBottom: spacing.md },
+  emptyText: { fontSize: 16, fontWeight: "bold", color: colors.text, marginBottom: spacing.xs },
+  emptySubtext: { fontSize: 12, color: colors.textLight },
+  bottomNav: {
+    flexDirection: "row",
+    backgroundColor: colors.card,
+    paddingVertical: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    ...shadows.small,
+  },
   navItem: { flex: 1, alignItems: "center" },
-  navIcon: { fontSize: 24, color: "#999" },
-  navText: { fontSize: 12, color: "#999", marginTop: 4 },
-  navActive: { color: "#FF6B6B" },
-  navActiveText: { color: "#FF6B6B" },
+  navIcon: { fontSize: 24, color: colors.textLight },
+  navText: { fontSize: 12, color: colors.textLight, marginTop: spacing.xs },
+  navActive: { color: colors.primary },
+  navActiveText: { color: colors.primary, fontWeight: "600" },
 });

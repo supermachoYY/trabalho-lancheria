@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Alert } from 'react-native';
 import { collection, onSnapshot, query, orderBy, where, getDoc, doc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { db, auth } from '../database/database';
@@ -13,6 +14,7 @@ export function useHomeLogic(navigation: any) {
   const [searchText, setSearchText] = useState('');
   const [categoriaSelecionada, setCategoriaSelecionada] = useState('todos');
   const [refreshing, setRefreshing] = useState(false);
+  const [firebaseError, setFirebaseError] = useState<string | null>(null);
 
   // Buscar favoritos em tempo real
   useEffect(() => {
@@ -58,6 +60,7 @@ export function useHomeLogic(navigation: any) {
       },
       (error) => {
         console.error("Erro ao carregar lanches:", error);
+        setFirebaseError(error.message || "Erro ao conectar no banco de dados");
         setLoading(false);
       }
     );
@@ -152,6 +155,7 @@ export function useHomeLogic(navigation: any) {
     setSearchText,
     categoriaSelecionada,
     refreshing,
+    firebaseError,
     categorias,
     filtrarPorCategoria,
     onRefresh,
